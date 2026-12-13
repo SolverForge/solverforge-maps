@@ -685,4 +685,8 @@ cargo run --example live_network_visualization
 
 ## License
 
-Apache-2.0
+Apache-2.0; see [LICENSE](LICENSE).
+
+Redistributions keep the attribution in [NOTICE](NOTICE). The SolverForge name
+and logo are trademarks and are not licensed: a fork or derived product ships
+under its own name.
