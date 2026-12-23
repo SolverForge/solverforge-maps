@@ -616,10 +616,10 @@ impl RoadNetwork {
 
     /// Find a route between two coordinates.
     ///
-    /// This method snaps both coordinates to the nearest road-network nodes,
-    /// then runs the public travel-time search over those snapped nodes.
-    /// The current implementation passes a zero heuristic to `astar`, so its
-    /// behavior is equivalent to Dijkstra's algorithm.
+    /// The start prefers a node with outgoing access and the destination a
+    /// node with incoming access. If no nearby candidate supports the requested
+    /// direction, the nearest node is used. The search uses A* with a lower
+    /// bound on the remaining travel time.
     pub fn route(&self, from: Coord, to: Coord) -> Result<RouteResult, RoutingError> {
         let start_snap = self.snap_road_index_with_access(from, SnapAccess::Outgoing)?;
         let end_snap = self.snap_road_index_with_access(to, SnapAccess::Incoming)?;
@@ -775,8 +775,9 @@ impl RoadNetwork {
 
     /// Find a route between two coordinates with an explicit optimization objective.
     ///
-    /// Like `route`, this method snaps to the nearest graph nodes first and
-    /// uses admissible straight-line lower bounds for both objectives.
+    /// This method snaps to the nearest graph nodes without the directional
+    /// preferences of [`Self::route`]. A* uses a straight-line lower bound
+    /// for the selected objective.
     pub fn route_with(
         &self,
         from: Coord,

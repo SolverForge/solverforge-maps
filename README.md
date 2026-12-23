@@ -6,7 +6,7 @@ Generic map and routing utilities for Vehicle Routing Problems (VRP) and similar
 
 - **OSM Road Network**: Download and cache OpenStreetMap road data via Overpass API
 - **K-D Tree Spatial Indexing**: Nearest-node and nearest-segment snapping on the road network
-- **Shortest Path Routing**: Dijkstra-style shortest paths for time and distance objectives
+- **Shortest Path Routing**: A* search for minimum travel time or distance
 - **Travel Time Matrix**: Compute all-pairs travel times plus same-path route distances with parallel computation
 - **Slowdowns**: Slow chosen road classes, optionally inside an area, to measure travel at busy times of day
 - **Travel modes**: Car, bicycle or foot networks, each with its own paths, access and one-way rules, speed and cache
@@ -42,7 +42,7 @@ async fn main() -> RoutingResult<()> {
 
     let network = RoadNetwork::load_or_fetch(&bbox, &config, None).await?;
     let matrix = network.compute_matrix(&locations, None).await;
-    let route = network.route(locations[0], locations[1])?; // snaps both points to nearest nodes
+    let route = network.route(locations[0], locations[1])?; // departure and arrival access matter
 
     println!("Matrix size: {}", matrix.size());
     println!("Route duration: {} seconds", route.duration_seconds);
@@ -218,9 +218,14 @@ let network: RoadNetwork = RoadNetwork::fetch(&bbox, &config, None).await?;
 
 #### Routing
 
-`route` and `route_with` snap both endpoints to the nearest graph nodes before
-searching. They currently call the shared `astar` implementation with a zero
-heuristic, so the public search behavior is equivalent to Dijkstra's algorithm.
+`route` minimizes travel time. It looks for a start node with an outgoing
+road and an end node with an incoming road. On a one-way street, the nearest
+node may serve only one of those purposes. If no nearby candidate allows the
+requested direction, snapping falls back to the nearest node.
+
+`route_with` starts from the nearest graph nodes for either objective. Even
+`route_with(..., Objective::Time)` can therefore choose different endpoints
+from `route`. Both searches use A* with a lower bound for the chosen objective.
 If you need geometry that starts and ends on the containing road segments rather
 than at snapped nodes, use `snap_to_edge` with `route_edge_snapped`.
 
@@ -230,10 +235,10 @@ use solverforge_maps::{Coord, Objective, RouteResult, RoutingError};
 let from = Coord::try_new(39.95, -75.16)?;
 let to = Coord::try_new(39.96, -75.17)?;
 
-// Route by minimum travel time (default). Endpoints are snapped to nearest nodes.
+// Minimize travel time with departure and arrival access.
 let route: Result<RouteResult, RoutingError> = network.route(from, to);
 
-// Route with specific objective. Public search still uses a zero heuristic today.
+// Use the nearest nodes and choose the objective.
 let route = network.route_with(from, to, Objective::Time)?;     // Minimize time
 let route = network.route_with(from, to, Objective::Distance)?; // Minimize distance
 
